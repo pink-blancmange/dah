@@ -965,10 +965,10 @@ function renderAppImageCard(rows, currentDir) {
     return `
       <tr>
         <td>${renderPkgIdentity(r)}</td>
-        <td>${srcBadge('appimage')} <span class="muted">${esc(r.origin)}</span></td>
-        <td>${r.version ? `<code>${esc(r.version)}</code>` : '-'}</td>
-        <td>${statusBadge}</td>
-        <td style="display:flex;gap:6px;flex-wrap:wrap;">${actions.join('')}</td>
+        <td style="white-space:nowrap;">${srcBadge('appimage')} <span class="muted">${esc(r.origin)}</span></td>
+        <td style="white-space:nowrap;">${r.version ? `<code>${esc(r.version)}</code>` : '-'}</td>
+        <td style="white-space:nowrap;">${statusBadge}</td>
+        <td style="white-space:nowrap;"><div style="display:inline-flex;gap:6px;align-items:center;">${actions.join('')}</div></td>
       </tr>
     `;
   }).join('');

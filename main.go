@@ -458,7 +458,28 @@ func cleanAppImageTitle(filename string) string {
 	return res
 }
 
-// inspectAppImageMetadata runs --appimage-extract in a temporary dir to extract the bundle's real .desktop Name= and icon.
+// findAppImageSquashOffset locates the embedded SquashFS magic ("hsqs") inside an AppImage ELF binary.
+func findAppImageSquashOffset(path string) int64 {
+	f, err := os.Open(path)
+	if err != nil {
+		return -1
+	}
+	defer f.Close()
+	buf := make([]byte, 512*1024)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && n < 64 {
+		return -1
+	}
+	// SquashFS superblock starts after the ELF runtime (typically >= 32KB)
+	for off := 32768; off+4 <= n; off += 4 {
+		if buf[off] == 'h' && buf[off+1] == 's' && buf[off+2] == 'q' && buf[off+3] == 's' {
+			return int64(off)
+		}
+	}
+	return -1
+}
+
+// inspectAppImageMetadata extracts the bundle's real .desktop Name= and icon via unsquashfs (cross-arch safe) or --appimage-extract.
 func inspectAppImageMetadata(ctx context.Context, fullPath string, baseName string) (title string, savedIcon string) {
 	tmpDir, err := os.MkdirTemp("", "dah-ai-*")
 	if err != nil {
@@ -466,24 +487,36 @@ func inspectAppImageMetadata(ctx context.Context, fullPath string, baseName stri
 	}
 	defer os.RemoveAll(tmpDir)
 
-	_ = os.Chmod(fullPath, 0o755)
 	cctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	// Extract root .desktop and .DirIcon / icon files quickly without unpacking the entire squashfs if possible
-	cmd := exec.CommandContext(cctx, fullPath, "--appimage-extract", "*.desktop")
-	cmd.Dir = tmpDir
-	_ = cmd.Run()
-
 	squashRoot := filepath.Join(tmpDir, "squashfs-root")
+	extractedViaUnsquash := false
+	if hasCmd("unsquashfs") {
+		if off := findAppImageSquashOffset(fullPath); off > 0 {
+			ucmd := exec.CommandContext(cctx, "unsquashfs", "-no-progress", "-f", "-o", strconv.FormatInt(off, 10), "-d", squashRoot, fullPath, "*.desktop", "usr/share/applications/*.desktop", ".DirIcon", "*.png", "*.svg")
+			if ucmd.Run() == nil {
+				extractedViaUnsquash = true
+			}
+		}
+	}
+
+	if !extractedViaUnsquash {
+		_ = os.Chmod(fullPath, 0o755)
+		cmd := exec.CommandContext(cctx, fullPath, "--appimage-extract", "*.desktop")
+		cmd.Dir = tmpDir
+		_ = cmd.Run()
+	}
+
 	var desktopFile string
 	if matches, _ := filepath.Glob(filepath.Join(squashRoot, "*.desktop")); len(matches) > 0 {
 		desktopFile = matches[0]
 	} else {
-		// Fallback: extract usr/share/applications/*.desktop
-		cmd2 := exec.CommandContext(cctx, fullPath, "--appimage-extract", "usr/share/applications/*.desktop")
-		cmd2.Dir = tmpDir
-		_ = cmd2.Run()
+		if !extractedViaUnsquash {
+			cmd2 := exec.CommandContext(cctx, fullPath, "--appimage-extract", "usr/share/applications/*.desktop")
+			cmd2.Dir = tmpDir
+			_ = cmd2.Run()
+		}
 		if matches, _ := filepath.Glob(filepath.Join(squashRoot, "usr", "share", "applications", "*.desktop")); len(matches) > 0 {
 			desktopFile = matches[0]
 		}
@@ -817,7 +850,8 @@ func fetchAppImages(ctx context.Context, checkRemote bool) []PackageItem {
 		}
 
 		saved := metaMap[name]
-		if saved.Title == "" || (info != nil && (saved.Size != sz || saved.ModTime != mt)) {
+		stem := strings.TrimSuffix(name, filepath.Ext(name))
+		if saved.Title == "" || saved.Title == stem || (info != nil && (saved.Size != sz || saved.ModTime != mt)) {
 			extractedTitle, extractedIcon := inspectAppImageMetadata(ctx, fullPath, name)
 			saved.Title = extractedTitle
 			if extractedIcon != "" {
@@ -838,7 +872,7 @@ func fetchAppImages(ctx context.Context, checkRemote bool) []PackageItem {
 		_, desktopErr := os.Stat(desktopFilePath(name))
 		aiTitle := saved.Title
 		if desktopErr == nil {
-			if dn := parseDesktopName(desktopFilePath(name)); dn != "" {
+			if dn := parseDesktopName(desktopFilePath(name)); dn != "" && dn != stem {
 				aiTitle = dn
 			}
 		}
