@@ -62,6 +62,8 @@ type PackageItem struct {
 	MenuAdded   bool   `json:"menuAdded,omitempty"`
 	Installed   bool   `json:"installed,omitempty"`
 	Protected   bool   `json:"protected,omitempty"`
+	Verified    bool   `json:"verified,omitempty"`
+	VerifiedBy  string `json:"verifiedBy,omitempty"`
 }
 
 type UpdatesResponse struct {
@@ -1600,7 +1602,16 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 	}
 
 	if (source == "" || source == "all" || source == "flatpak") && hasCmd("flatpak") {
+		var verifiedMap map[string]string
+		var verWG sync.WaitGroup
+		verWG.Add(1)
+		go func() {
+			defer verWG.Done()
+			verifiedMap = fetchFlathubVerified(ctx, query)
+		}()
+
 		out, err := runShort(ctx, 25*time.Second, "flatpak", "search", "--columns=application,name,version,remotes,description", query)
+		verWG.Wait()
 		if err != nil && len(out) == 0 {
 			errs = append(errs, "flatpak search: "+err.Error())
 		} else {
@@ -1627,6 +1638,7 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 				if len(cols) > 4 {
 					desc = strings.TrimSpace(cols[4])
 				}
+				vBy, isVer := verifiedMap[appID]
 				results = append(results, PackageItem{
 					Name:        appID,
 					Title:       title,
@@ -1635,6 +1647,8 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 					Origin:      remote,
 					Description: desc,
 					Installed:   instSet["flatpak:"+appID],
+					Verified:    isVer,
+					VerifiedBy:  vBy,
 				})
 			}
 		}
@@ -1649,6 +1663,14 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 				}
 				fields := strings.Fields(line)
 				if len(fields) >= 5 {
+					pub := fields[2]
+					isVer := false
+					vBy := ""
+					if strings.HasSuffix(pub, "✓") || strings.HasSuffix(pub, "**") {
+						isVer = true
+						cleanPub := strings.TrimSuffix(strings.TrimSuffix(pub, "✓"), "**")
+						vBy = fmt.Sprintf("Verified publisher on Snapcraft (%s)", cleanPub)
+					}
 					results = append(results, PackageItem{
 						Name:        fields[0],
 						Title:       titleMap["snap:"+fields[0]],
@@ -1657,6 +1679,8 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 						Origin:      "snapcraft",
 						Description: strings.Join(fields[4:], " "),
 						Installed:   instSet["snap:"+fields[0]],
+						Verified:    isVer,
+						VerifiedBy:  vBy,
 					})
 				}
 			}
@@ -1702,6 +1726,67 @@ func searchPackages(ctx context.Context, query, source string) ([]PackageItem, [
 	})
 
 	return results, errs
+}
+
+
+func fetchFlathubVerified(ctx context.Context, query string) map[string]string {
+	out := make(map[string]string)
+	tCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+
+	payload, err := json.Marshal(map[string]any{
+		"query":   query,
+		"filters": []any{},
+	})
+	if err != nil {
+		return out
+	}
+	req, err := http.NewRequestWithContext(tCtx, http.MethodPost, "https://flathub.org/api/v2/search", bytes.NewReader(payload))
+	if err != nil {
+		return out
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "dah/0.1")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return out
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return out
+	}
+
+	var parsed struct {
+		Hits []struct {
+			AppID                 string `json:"app_id"`
+			VerificationVerified  bool   `json:"verification_verified"`
+			VerificationMethod    string `json:"verification_method"`
+			VerificationWebsite   string `json:"verification_website"`
+			VerificationLoginName string `json:"verification_login_name"`
+			VerificationProvider  string `json:"verification_login_provider"`
+		} `json:"hits"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+		return out
+	}
+	for _, h := range parsed.Hits {
+		if !h.VerificationVerified || h.AppID == "" {
+			continue
+		}
+		label := "Verified on Flathub"
+		if h.VerificationWebsite != "" {
+			label = fmt.Sprintf("Verified on Flathub (%s)", h.VerificationWebsite)
+		} else if h.VerificationLoginName != "" {
+			if h.VerificationProvider != "" {
+				label = fmt.Sprintf("Verified on Flathub (@%s via %s)", h.VerificationLoginName, h.VerificationProvider)
+			} else {
+				label = fmt.Sprintf("Verified on Flathub (@%s)", h.VerificationLoginName)
+			}
+		}
+		out[h.AppID] = label
+	}
+	return out
 }
 
 func validatePkgTarget(target string) error {

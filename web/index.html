@@ -533,11 +533,18 @@ function esc(s) {
   }[c]));
 }
 
+function renderVerifiedBadge(it) {
+  if (!it.verified) return '';
+  const tip = it.verifiedBy || 'Verified';
+  return `<span title="${esc(tip)}" aria-label="Verified" style="display:inline-flex;align-items:center;vertical-align:middle;margin-left:5px;cursor:help;color:#3584e4;"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.8 4.2L18.4 4.1L19.6 7.5L22.5 9.7L21.5 13.2L22.5 16.7L19.6 18.9L18.4 22.3L14.8 22.2L12 24L9.2 22.2L5.6 22.3L4.4 18.9L1.5 16.7L2.5 13.2L1.5 9.7L4.4 7.5L5.6 4.1L9.2 4.2L12 2ZM10.4 16.2L17.1 9.5L15.7 8.1L10.4 13.4L8.1 11.1L6.7 12.5L10.4 16.2Z"/></svg></span>`;
+}
+
 function renderPkgIdentity(it) {
+  const badge = renderVerifiedBadge(it);
   if (it.title && it.title !== it.name) {
-    return `<div class="app-cell"><span class="app-title">${esc(it.title)}</span><span class="app-subid">${esc(it.name)}</span></div>`;
+    return `<div class="app-cell"><span class="app-title">${esc(it.title)}${badge}</span><span class="app-subid">${esc(it.name)}</span></div>`;
   }
-  return `<code>${esc(it.name)}</code>`;
+  return `<code>${esc(it.name)}</code>${badge}`;
 }
 
 function setLogCollapsed(collapsed) {
