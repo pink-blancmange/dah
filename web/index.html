@@ -937,20 +937,21 @@ function renderAppImageCard(rows, currentDir) {
       <button class="btn" type="submit" style="padding:4px 10px;font-size:0.78rem;">Save Folder</button>
     </form>
   `;
-  if (!rows.length) {
+  const updatable = rows.filter(r => r.updateState === 'update-available' && r.updateUrl);
+  if (!updatable.length) {
     return `
       <div class="card">
         <div class="card-head">
           <span>AppImages</span>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             ${dirForm}
-            <span class="muted">None found</span>
+            <span class="muted">${rows.length ? 'Up to date' : 'None found'}</span>
           </div>
         </div>
       </div>
     `;
   }
-  const body = rows.map(r => {
+  const body = updatable.map(r => {
     let statusBadge = '<span class="badge">No update info</span>';
     let actions = [];
     if (r.updateState === 'update-available' && r.updateUrl) {
@@ -975,7 +976,7 @@ function renderAppImageCard(rows, currentDir) {
   return `
     <div class="card">
       <div class="card-head">
-        <span>AppImages <span class="badge">${rows.length}</span></span>
+        <span>AppImages <span class="badge">${updatable.length}</span></span>
         ${dirForm}
       </div>
       <table>
@@ -1006,11 +1007,13 @@ async function trackAppImageBtn(btn) {
   if (!src || !src.trim()) return;
   await runStream({ action: 'track-appimage', source: 'appimage', target: name, extra: src.trim() });
   loadUpdates(false);
+  if (document.getElementById('view-installed').style.display !== 'none') loadInstalled();
 }
 
 async function desktopAppImageBtn(btn) {
   await runStream({ action: 'desktop-appimage', source: 'appimage', target: btn.getAttribute('data-name') });
   loadUpdates(false);
+  if (document.getElementById('view-installed').style.display !== 'none') loadInstalled();
 }
 
 async function doSearch(ev) {
@@ -1123,9 +1126,16 @@ function renderInstalled() {
       <td>${srcBadge(it.source)} ${it.origin ? `<span class="muted">${esc(it.origin)}</span>` : ''}</td>
       <td>${it.version ? `<code>${esc(it.version)}</code>` : '<span class="muted">-</span>'}</td>
       <td class="muted">${esc(it.description)}</td>
-      <td>${it.protected
-        ? '<span class="badge" title="Essential system or driver package">Protected</span>'
-        : `<button class="btn danger" data-src="${esc(it.source)}" data-target="${esc(it.name)}" data-label="${esc(it.title || it.name)}" onclick="removeBtn(this)">Remove</button>`}</td>
+      <td style="white-space:nowrap;"><div style="display:inline-flex;gap:6px;align-items:center;">
+        ${it.source === 'appimage' ? `
+          <button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(it.name)}" onclick="launchAppImageBtn(this)">Launch</button>
+          <button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(it.name)}" onclick="trackAppImageBtn(this)">Track Source</button>
+          <button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(it.name)}" onclick="desktopAppImageBtn(this)">${it.menuAdded ? 'In Menu' : '+ Menu'}</button>
+        ` : ''}
+        ${it.protected
+          ? '<span class="badge" title="Essential system or driver package">Protected</span>'
+          : `<button class="btn danger" style="padding:3px 9px;font-size:0.78rem;" data-src="${esc(it.source)}" data-target="${esc(it.name)}" data-label="${esc(it.title || it.name)}" onclick="removeBtn(this)">Remove</button>`}
+      </div></td>
     </tr>
   `).join('');
   outEl.innerHTML = `
