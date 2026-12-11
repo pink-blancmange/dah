@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAH — Debian App Hub</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='6' y='6' width='116' height='116' rx='26' fill='%23161b20' stroke='%2330363d' stroke-width='4'/%3E%3Cpath d='M 28 30 Q 64 16 100 30' fill='none' stroke='%23f85149' stroke-width='5' stroke-linecap='round'/%3E%3Ctext x='64' y='76' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='40' letter-spacing='1.5' fill='%23a5d6ff'%3EDAH%3C/text%3E%3Crect x='26' y='92' width='16' height='6' rx='3' fill='%23ff7b72'/%3E%3Crect x='46' y='92' width='16' height='6' rx='3' fill='%2358a6ff'/%3E%3Crect x='66' y='92' width='16' height='6' rx='3' fill='%233fb950'/%3E%3Crect x='86' y='92' width='16' height='6' rx='3' fill='%23bc8cff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-glow: radial-gradient(circle at 18% -10%, rgba(56, 139, 253, 0.09), transparent 42%),
+               radial-gradient(circle at 85% -15%, rgba(248, 81, 73, 0.06), transparent 38%);
+    --panel: #121720;
+    --panel-2: #171e29;
+    --panel-hover: #1b2330;
+    --border: rgba(240, 246, 252, 0.09);
+    --border-strong: rgba(240, 246, 252, 0.16);
+    --text: #edf2f7;
+    --muted: #8b98a9;
+    --accent: #58a6ff;
+    --accent-glow: rgba(88, 166, 255, 0.2);
+    --ok: #3fb950;
+    --warn: #d29922;
+    --bad: #f85149;
+    --purple: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    background-image: var(--bg-glow);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sticky-top {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(11, 14, 20, 0.84);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+  header {
+    max-width: 1160px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 13px 22px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+  }
+  .brand-text { display: flex; flex-direction: column; }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.15;
+  }
+  .brand span {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    background: rgba(23, 30, 41, 0.85);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  nav button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    padding: 6px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.15s ease;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active {
+    background: linear-gradient(180deg, #212b3b, #19212e);
+    color: #fff;
+    border-color: var(--border-strong);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .nav-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 8px rgba(63, 185, 80, 0.65);
+    display: inline-block;
+  }
+  .nav-dot.warn { background: var(--warn); box-shadow: 0 0 8px rgba(210, 153, 34, 0.65); }
+  .nav-dot.bad { background: var(--bad); box-shadow: 0 0 8px rgba(248, 81, 73, 0.65); }
+  .sticky-controls {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 4px 22px 10px;
+  }
+  main {
+    max-width: 1160px;
+    margin: 20px auto;
+    padding: 0 22px 110px;
+  }
+  .flag-banner {
+    display: none;
+    padding: 11px 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(248, 81, 73, 0.45);
+    background: linear-gradient(180deg, rgba(48, 22, 26, 0.9), rgba(34, 16, 20, 0.9));
+    color: #ffa198;
+    font-size: 0.87rem;
+    margin-bottom: 16px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .flag-banner.ok {
+    border-color: rgba(63, 185, 80, 0.35);
+    background: linear-gradient(180deg, rgba(19, 38, 28, 0.85), rgba(15, 29, 22, 0.85));
+    color: #7ee787;
+  }
+  .flag-banner.held {
+    border-color: rgba(210, 153, 34, 0.45);
+    background: linear-gradient(180deg, rgba(42, 32, 16, 0.9), rgba(31, 24, 13, 0.9));
+    color: #e3b341;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  input, select {
+    background: rgba(18, 23, 32, 0.95);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 0.87rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  input[type="search"], input[type="url"] { min-width: 240px; flex: 1; max-width: 520px; }
+  button.btn {
+    background: linear-gradient(180deg, #1d2532, #161d27);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: all 0.15s ease;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, #232d3d, #1a222e);
+    transform: translateY(-0.5px);
+  }
+  button.btn:active { transform: translateY(0); }
+  button.btn.primary {
+    background: linear-gradient(180deg, #2864a8, #1d4d85);
+    border-color: rgba(88, 166, 255, 0.65);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(31, 111, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  button.btn.primary:hover {
+    background: linear-gradient(180deg, #3072bd, #225896);
+    border-color: #79c0ff;
+  }
+  button.btn.warn {
+    background: linear-gradient(180deg, #473312, #36260d);
+    border-color: rgba(210, 153, 34, 0.6);
+    color: #f0c665;
+  }
+  button.btn.danger {
+    background: linear-gradient(180deg, #3a191d, #2b1215);
+    border-color: rgba(248, 81, 73, 0.45);
+    color: #ffa198;
+  }
+  button.btn.danger:hover {
+    border-color: #f85149;
+    background: linear-gradient(180deg, #491f24, #36161a);
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    overflow: hidden;
+    margin-bottom: 18px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 16px;
+    background: linear-gradient(180deg, #19212c, #151b25);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .card-body {
+    padding: 15px 16px;
+    font-size: 0.89rem;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+  th, td {
+    text-align: left;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: rgba(15, 20, 28, 0.5);
+  }
+  tbody tr { transition: background-color 0.12s ease; }
+  tbody tr:hover { background-color: var(--panel-hover); }
+  tr:last-child td { border-bottom: none; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: #b8daff;
+  }
+  .app-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .app-title {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .app-subid {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 500;
+    font-family: var(--mono);
+    border: 1px solid var(--border-strong);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--muted);
+  }
+  .badge.apt { border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.08); color: #ff8b82; }
+  .badge.custom-repo { border-color: rgba(210, 153, 34, 0.45); background: rgba(210, 153, 34, 0.08); color: #e3b341; }
+  .badge.flatpak { border-color: rgba(88, 166, 255, 0.4); background: rgba(88, 166, 255, 0.08); color: #79c0ff; }
+  .badge.snap { border-color: rgba(63, 185, 80, 0.4); background: rgba(63, 185, 80, 0.08); color: #56d364; }
+  .badge.appimage { border-color: rgba(188, 140, 255, 0.45); background: rgba(188, 140, 255, 0.08); color: #d2a8ff; }
+  .badge.ok { border-color: rgba(63, 185, 80, 0.4); background: rgba(63, 185, 80, 0.08); color: #56d364; }
+  .badge.warn { border-color: rgba(210, 153, 34, 0.5); background: rgba(210, 153, 34, 0.1); color: #e3b341; }
+  .badge.bad { border-color: rgba(248, 81, 73, 0.5); background: rgba(248, 81, 73, 0.1); color: #ff8b82; }
+  .badge.held-pill {
+    background: rgba(210, 153, 34, 0.16);
+    border-color: rgba(210, 153, 34, 0.7);
+    color: #f0c665;
+    font-weight: 600;
+    padding: 4px 10px;
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .step-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 13px;
+  }
+  .step-box h4 { margin: 0 0 4px; font-size: 0.85rem; color: var(--text); }
+  .step-box p { margin: 0; font-size: 0.81rem; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 0.83rem; font-weight: 400; }
+  .err { color: #ffa198; font-size: 0.85rem; margin-bottom: 10px; }
+
+  /* Docked collapsible command log drawer */
+  .log-dock {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1116px, calc(100% - 44px));
+    z-index: 120;
+    background: rgba(14, 18, 26, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong);
+    border-radius: 11px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+  }
+  .log-dock-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: linear-gradient(180deg, #19212c, #141a23);
+    cursor: pointer;
+    user-select: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .log-preview {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.77rem;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 620px;
+  }
+  pre.log {
+    margin: 0;
+    padding: 11px 15px;
+    background: #080a0f;
+    color: #c9d1d9;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-top: 1px solid var(--border);
+  }
+  .log-dock.collapsed pre.log { display: none; }
+  pre.log::-webkit-scrollbar { width: 8px; height: 8px; }
+  pre.log::-webkit-scrollbar-track { background: #080a0f; }
+  pre.log::-webkit-scrollbar-thumb { background: #263040; border-radius: 4px; }
+  pre.log::-webkit-scrollbar-thumb:hover { background: #364459; }
+</style>
+</head>
+<body>
+<div class="sticky-top">
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 128 128" width="34" height="34" style="display:block;">
+          <defs>
+            <linearGradient id="dahBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1e2733"/>
+              <stop offset="100%" stop-color="#0d1117"/>
+            </linearGradient>
+            <linearGradient id="dahTxt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="100%" stop-color="#a5d6ff"/>
+            </linearGradient>
+          </defs>
+          <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#dahBg)" stroke="#30363d" stroke-width="4"/>
+          <path d="M 28 30 Q 64 16 100 30" fill="none" stroke="#f85149" stroke-width="5" stroke-linecap="round"/>
+          <text x="64" y="76" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="40" letter-spacing="1.5" fill="url(#dahTxt)">DAH</text>
+          <rect x="26" y="92" width="16" height="6" rx="3" fill="#ff7b72"/>
+          <rect x="46" y="92" width="16" height="6" rx="3" fill="#58a6ff"/>
+          <rect x="66" y="92" width="16" height="6" rx="3" fill="#3fb950"/>
+          <rect x="86" y="92" width="16" height="6" rx="3" fill="#bc8cff"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Debian App Hub</h1>
+        <span>APT · Custom Repos · Flathub · Snap · AppImage</span>
+      </div>
+    </div>
+    <nav>
+      <button id="tab-updates" class="active" onclick="switchTab('updates')">Updates</button>
+      <button id="tab-store" onclick="switchTab('store')">Store</button>
+      <button id="tab-installed" onclick="switchTab('installed')">Installed</button>
+      <button id="tab-kernel" onclick="switchTab('kernel')">
+        <span id="kernel-nav-dot" class="nav-dot"></span>
+        Kernel
+        <span id="kernel-nav-badge" class="badge warn" style="display:none;padding:1px 6px;">New</span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="sticky-controls">
+    <div id="ctrl-updates">
+      <div class="toolbar">
+        <button class="btn" onclick="loadUpdates(true); pollKernel(true)">Check Updates</button>
+        <button class="btn primary" onclick="runStream({action:'safe-update'}).then(() => { pollKernel(true); loadUpdates(false); })">Run All Updates</button>
+        <button class="btn" onclick="runStream({action:'clean-unused'})">Clean Unused</button>
+        <span id="updates-meta" class="muted"></span>
+      </div>
+    </div>
+
+    <div id="ctrl-store" style="display:none;">
+      <form class="toolbar" onsubmit="doSearch(event)">
+        <input id="search-q" type="search" placeholder="Search Debian, Custom Repos, Flathub, or Snap... (Press /)" autocomplete="off">
+        <select id="search-src">
+          <option value="all">All Sources</option>
+          <option value="apt">Debian Repo (APT)</option>
+          <option value="custom-repo">Custom Repos</option>
+          <option value="flatpak">Flatpak (Flathub)</option>
+          <option value="snap">Snap</option>
+          <option value="appimage">Local AppImages</option>
+        </select>
+        <button class="btn primary" type="submit">Search</button>
+        <button class="btn" type="button" onclick="toggleAppImageBar()">+ AppImage URL</button>
+      </form>
+      <form id="appimage-url-bar" class="toolbar" style="display:none;" onsubmit="installAppImageURL(event)">
+        <input id="appimage-url" type="url" placeholder="Paste direct .AppImage download URL..." autocomplete="off">
+        <button class="btn primary" type="submit">Download &amp; Install</button>
+      </form>
+    </div>
+
+    <div id="ctrl-installed" style="display:none;">
+      <div class="toolbar">
+        <button class="btn" onclick="loadInstalled()">Refresh</button>
+        <select id="inst-src" onchange="renderInstalled()">
+          <option value="all">All Sources</option>
+          <option value="apt">Debian Repo (APT)</option>
+          <option value="custom-repo">Custom Repos</option>
+          <option value="flatpak">Flatpak</option>
+          <option value="snap">Snap</option>
+          <option value="appimage">AppImage</option>
+        </select>
+        <input id="inst-filter" type="search" placeholder="Filter installed packages..." oninput="renderInstalled()">
+      </div>
+    </div>
+
+    <div id="ctrl-kernel" style="display:none;">
+      <div class="toolbar">
+        <span id="badge-hold-kernel" class="badge held-pill" style="display:none;">KERNEL HELD · linux-image-amd64</span>
+        <button id="btn-unhold-kernel" class="btn warn" style="display:none;" onclick="unholdKernel()">Unhold Kernel</button>
+        <button id="btn-hold-kernel" class="btn" style="display:none;" onclick="holdKernel()">Hold Kernel</button>
+        <form onsubmit="saveDKMSModules(event)" style="display:flex;gap:6px;align-items:center;margin-left:auto;">
+          <input id="dkms-mods-input" type="text" placeholder="DKMS modules (auto-detect if blank, e.g. nvidia, wl)" style="padding:5px 9px;font-size:0.82rem;min-width:290px;">
+          <button class="btn" type="submit" style="padding:5px 10px;font-size:0.82rem;">Save DKMS Watch</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div id="view-updates">
+    <div id="updates-err" class="err"></div>
+    <div id="updates-content"></div>
+  </div>
+
+  <div id="view-store" style="display:none;">
+    <div id="store-err" class="err"></div>
+    <div id="store-results"></div>
+  </div>
+
+  <div id="view-installed" style="display:none;">
+    <div id="inst-err" class="err"></div>
+    <div id="inst-results"></div>
+  </div>
+
+  <div id="view-kernel" style="display:none;">
+    <div id="kernel-flag" class="flag-banner"></div>
+    <div id="kernel-summary" class="steps" style="margin-top:0;margin-bottom:18px;"></div>
+    <div id="kernel-content"></div>
+  </div>
+</main>
+
+<div id="log-dock" class="log-dock collapsed">
+  <div class="log-dock-head" onclick="toggleLogDock(event)">
+    <div style="display:flex;gap:10px;align-items:center;min-width:0;">
+      <span>Command Log</span>
+      <span id="log-status" class="badge ok">Idle</span>
+      <span id="log-preview" class="log-preview">Ready.</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+      <button class="btn" style="padding:2px 9px;font-size:0.75rem;" onclick="clearLog(event)">Clear</button>
+      <span id="log-chevron" class="muted" style="font-size:0.78rem;">Expand</span>
+    </div>
+  </div>
+  <pre id="cmd-log" class="log">Ready.</pre>
+</div>
+
+<script>
+let installedCache = [];
+let lastBranchHeld = false;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function renderPkgIdentity(it) {
+  if (it.title && it.title !== it.name) {
+    return `<div class="app-cell"><span class="app-title">${esc(it.title)}</span><span class="app-subid">${esc(it.name)}</span></div>`;
+  }
+  return `<code>${esc(it.name)}</code>`;
+}
+
+function setLogCollapsed(collapsed) {
+  const dock = document.getElementById('log-dock');
+  const chev = document.getElementById('log-chevron');
+  if (!dock) return;
+  dock.classList.toggle('collapsed', collapsed);
+  if (chev) chev.textContent = collapsed ? 'Expand' : 'Collapse';
+}
+
+function toggleLogDock(ev) {
+  if (ev && ev.target && ev.target.tagName === 'BUTTON') return;
+  const dock = document.getElementById('log-dock');
+  setLogCollapsed(!dock.classList.contains('collapsed'));
+}
+
+function appendLog(line) {
+  const el = document.getElementById('cmd-log');
+  const prev = document.getElementById('log-preview');
+  if (el.textContent === 'Ready.') el.textContent = '';
+  el.textContent += (el.textContent ? '\n' : '') + line;
+  el.scrollTop = el.scrollHeight;
+  if (prev && line.trim()) prev.textContent = line.trim();
+}
+
+function setLogBusy(busy) {
+  const badge = document.getElementById('log-status');
+  if (!badge) return;
+  badge.textContent = busy ? 'Running in background...' : 'Idle';
+  badge.className = 'badge ' + (busy ? 'warn' : 'ok');
+  if (busy) setLogCollapsed(false);
+}
+
+function clearLog(ev) {
+  if (ev) ev.stopPropagation();
+  document.getElementById('cmd-log').textContent = 'Ready.';
+  document.getElementById('log-preview').textContent = 'Ready.';
+}
+
+function toggleAppImageBar() {
+  const bar = document.getElementById('appimage-url-bar');
+  const show = bar.style.display === 'none';
+  bar.style.display = show ? 'flex' : 'none';
+  if (show) document.getElementById('appimage-url').focus();
+}
+
+function switchTab(tab) {
+  for (const t of ['updates', 'store', 'installed', 'kernel']) {
+    document.getElementById('ctrl-' + t).style.display = (t === tab) ? '' : 'none';
+    document.getElementById('view-' + t).style.display = (t === tab) ? '' : 'none';
+    document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (tab === 'updates') loadUpdates(false);
+  if (tab === 'installed') loadInstalled();
+  if (tab === 'kernel') pollKernel(true);
+}
+
+function srcBadge(src) {
+  const valid = ['apt', 'custom-repo', 'flatpak', 'snap', 'appimage'];
+  const cls = valid.includes(src) ? src : 'apt';
+  return `<span class="badge ${cls}">${esc(src)}</span>`;
+}
+
+function updateHoldButton(held) {
+  lastBranchHeld = !!held;
+  const badge = document.getElementById('badge-hold-kernel');
+  const btnHold = document.getElementById('btn-hold-kernel');
+  const btnUnhold = document.getElementById('btn-unhold-kernel');
+  if (badge) badge.style.display = lastBranchHeld ? 'inline-block' : 'none';
+  if (btnUnhold) btnUnhold.style.display = lastBranchHeld ? 'inline-block' : 'none';
+  if (btnHold) btnHold.style.display = lastBranchHeld ? 'none' : 'inline-block';
+}
+
+async function holdKernel() {
+  await runStream({ action: 'hold-kernel' });
+  await pollKernel(true);
+}
+
+async function unholdKernel() {
+  await runStream({ action: 'unhold-kernel' });
+  await pollKernel(true);
+}
+
+async function stageKernel(targetUname) {
+  await runStream({ action: 'stage-kernel', target: targetUname });
+  await pollKernel(true);
+}
+
+async function purgeKernel(kver) {
+  if (!confirm(`Purge kernel ${kver} and its headers? Your running kernel will not be touched.`)) return;
+  await runStream({ action: 'purge-kernel', target: kver });
+  await pollKernel(true);
+}
+
+async function pollKernel(fresh = false) {
+  const banner = document.getElementById('kernel-flag');
+  const sumEl = document.getElementById('kernel-summary');
+  const outEl = document.getElementById('kernel-content');
+  const navDot = document.getElementById('kernel-nav-dot');
+  const navBadge = document.getElementById('kernel-nav-badge');
+  const holdBadge = document.getElementById('badge-hold-kernel');
+  try {
+    const res = await fetch('/api/kernel' + (fresh ? '?fresh=1' : ''));
+    const rep = await res.json();
+    updateHoldButton(rep.branchHeld);
+
+    const branch = rep.runningBranch || '6.12';
+    const heldVer = rep.heldKernel || rep.runningKernel || '-';
+    if (holdBadge && rep.branchHeld) {
+      holdBadge.textContent = `HELD · ${heldVer}`;
+    }
+
+    const avail = rep.available || {};
+    if (navBadge) {
+      navBadge.style.display = avail.hasUpdate ? 'inline-block' : 'none';
+    }
+    if (navDot) {
+      if (rep.flagged && rep.flagged.length) {
+        navDot.className = 'nav-dot bad';
+      } else if (rep.branchHeld || avail.hasUpdate) {
+        navDot.className = 'nav-dot warn';
+      } else {
+        navDot.className = 'nav-dot';
+      }
+    }
+
+    if (rep.flagged && rep.flagged.length) {
+      banner.style.display = 'block';
+      banner.className = 'flag-banner';
+      banner.innerHTML = `<strong>DKMS FLAGGED · KERNEL HELD:</strong> ${esc(rep.flagged.join(' · '))}`;
+    } else {
+      banner.style.display = 'none';
+    }
+
+    const heldPkgsText = (rep.heldPackages && rep.heldPackages.length)
+      ? rep.heldPackages.join(', ')
+      : 'none';
+    sumEl.innerHTML = `
+      <div class="step-box">
+        <h4>Booted Kernel <span class="badge ok" style="margin-left:6px;">Active</span></h4>
+        <p style="margin-top:6px;"><code>${esc(rep.runningKernel || '-')}</code></p>
+      </div>
+      <div class="step-box">
+        <h4>APT Kernel Updates ${rep.branchHeld ? '<span class="badge warn" style="margin-left:6px;">Held</span>' : '<span class="badge ok" style="margin-left:6px;">Following</span>'}</h4>
+        <p style="margin-top:6px;">${rep.branchHeld
+          ? `Frozen at <code>${esc(heldVer)}</code> <span class="muted">(${esc(heldPkgsText)})</span>`
+          : `Unlocked · receives Debian kernel point updates`}</p>
+      </div>
+      <div class="step-box">
+        <h4>DKMS Guard <span class="badge ${rep.allHealthy ? 'ok' : 'bad'}" style="margin-left:6px;">${rep.allHealthy ? 'Healthy' : 'Flagged'}</span></h4>
+        <p style="margin-top:6px;">${(rep.trackedModules && rep.trackedModules.length)
+          ? rep.trackedModules.map(m => `<code>${esc(m)}</code>`).join(' + ') + ' verified'
+          : 'No DKMS modules active'} <span class="muted">· ${esc(rep.checkedAt || '')}</span></p>
+      </div>
+    `;
+
+    let upgradeCard = '';
+    if (avail.hasUpdate) {
+      const targetLabel = avail.targetUname || avail.candidateMeta || 'New kernel';
+      let stageStatus = `<span class="badge warn">Available in APT (${esc(avail.candidateMeta || '')})</span>`;
+      let primaryBtn = avail.targetUname
+        ? `<button class="btn primary" data-kver="${esc(avail.targetUname)}" onclick="stageKernel(this.getAttribute('data-kver'))">1. Install &amp; Verify DKMS (${esc(avail.targetUname)})</button>`
+        : `<button class="btn primary" onclick="unholdKernel()">Unhold Metapackage to Upgrade</button>`;
+
+      if (avail.alreadyStaged && avail.stagedDKMSReady) {
+        stageStatus = `<span class="badge ok">Staged &amp; DKMS Verified — Ready to Reboot</span>`;
+        primaryBtn = `<span class="badge ok" style="padding:5px 10px;">Reboot system to switch into ${esc(avail.targetUname)}</span>`;
+      } else if (avail.alreadyStaged && !avail.stagedDKMSReady) {
+        stageStatus = `<span class="badge bad">Staged, but DKMS build failed</span>`;
+        primaryBtn = `<button class="btn danger" data-kver="${esc(avail.targetUname)}" onclick="purgeKernel(this.getAttribute('data-kver'))">Purge Failed Kernel (${esc(avail.targetUname)})</button>`;
+      }
+
+      upgradeCard = `
+        <div class="card">
+          <div class="card-head">
+            <span>Kernel Update Detected: <code>${esc(targetLabel)}</code></span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              ${stageStatus}
+              ${primaryBtn}
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="muted">Safely trial a new kernel alongside your working <code>${esc(rep.runningKernel)}</code> kernel:</div>
+            <div class="steps">
+              <div class="step-box">
+                <h4>Step 1 · Side-by-Side Install</h4>
+                <p>Installs <code>${esc(avail.candidateImage || 'linux-image')}</code> and headers without removing your active kernel.</p>
+              </div>
+              <div class="step-box">
+                <h4>Step 2 · DKMS Verification</h4>
+                <p>Builds and verifies <code>nvidia</code> (470) and <code>broadcom-sta</code> (<code>wl</code>) modules before switching.</p>
+              </div>
+              <div class="step-box">
+                <h4>Step 3 · Safe Switch or Rollback</h4>
+                <p>Reboot to test the new kernel. If anything misbehaves, pick <code>${esc(rep.runningKernel)}</code> in GRUB and purge the test kernel below.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      upgradeCard = `
+        <div class="card">
+          <div class="card-head">
+            <span>Kernel Update Check</span>
+            <span class="muted">No newer kernel candidate in APT (${esc(avail.installedMeta || rep.runningKernel || 'up to date')})</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const modsInput = document.getElementById('dkms-mods-input');
+    if (modsInput && document.activeElement !== modsInput) {
+      modsInput.value = (rep.configuredModules || []).join(', ');
+    }
+
+    const tracked = rep.trackedModules || [];
+    const modHeaders = tracked.map(m => `<th>${esc(m)} DKMS</th>`).join('');
+    const kernels = rep.kernels || [];
+    const rows = kernels.map(k => {
+      const modCells = tracked.map(m => {
+        const ok = k.moduleOk && k.moduleOk[m];
+        return `<td>${ok ? `<span class="badge ok">${esc(m)} installed</span>` : `<span class="badge bad">${esc(m)} missing</span>`}</td>`;
+      }).join('');
+      return `
+      <tr>
+        <td>
+          <code>${esc(k.version)}</code>
+          ${k.running ? '<span class="badge ok" style="margin-left:4px;">booted</span>' : ''}
+          ${k.held ? '<span class="badge warn" style="margin-left:4px;">held</span>' : ''}
+        </td>
+        ${modCells}
+        <td>${k.healthy ? '<span class="badge ok">Ready</span>' : `<span class="badge bad">${esc((k.issues || []).join(', '))}</span>`}</td>
+        <td>${k.running
+          ? '<span class="muted">Active</span>'
+          : `<button class="btn danger" style="padding:3px 9px;font-size:0.78rem;" data-kver="${esc(k.version)}" onclick="purgeKernel(this.getAttribute('data-kver'))">Remove</button>`}</td>
+      </tr>
+    `;
+    }).join('');
+
+    const matrixCard = `
+      <div class="card">
+        <div class="card-head">
+          <span>Installed Kernels &amp; DKMS Modules</span>
+          <span class="badge">${kernels.length} installed</span>
+        </div>
+        <table>
+          <thead><tr><th>Kernel Version</th>${modHeaders}<th>Status</th><th></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+
+    outEl.innerHTML = upgradeCard + matrixCard;
+  } catch (e) {
+    banner.style.display = 'block';
+    banner.className = 'flag-banner';
+    banner.textContent = 'Kernel/DKMS check error: ' + e;
+  }
+}
+
+async function saveDKMSModules(ev) {
+  ev.preventDefault();
+  const raw = document.getElementById('dkms-mods-input').value;
+  const mods = raw.split(',').map(s => s.trim()).filter(Boolean);
+  try {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dkmsModules: mods })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      appendLog('Config error: ' + (data.error || 'failed'));
+      return;
+    }
+    appendLog('DKMS watch list updated: ' + ((data.dkmsModules && data.dkmsModules.length) ? data.dkmsModules.join(', ') : 'auto-detect'));
+    pollKernel(true);
+  } catch (e) {
+    appendLog('Config error: ' + e);
+  }
+}
+
+async function saveAppImageDir(ev) {
+  ev.preventDefault();
+  const dir = document.getElementById('appimage-dir-input').value.trim();
+  if (!dir) return;
+  try {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appImageDir: dir })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      appendLog('Config error: ' + (data.error || 'failed'));
+      return;
+    }
+    appendLog('AppImages directory set to: ' + data.appImageDir);
+    loadUpdates(false);
+  } catch (e) {
+    appendLog('Config error: ' + e);
+  }
+}
+
+async function loadUpdates(refresh = false) {
+  const errEl = document.getElementById('updates-err');
+  const outEl = document.getElementById('updates-content');
+  const metaEl = document.getElementById('updates-meta');
+  errEl.textContent = '';
+  outEl.innerHTML = `<div class="card"><div class="card-head">${refresh ? 'Refreshing APT caches & checking all sources...' : 'Checking Debian, Custom Repos, Flathub, Snap & AppImages...'}</div></div>`;
+  try {
+    const res = await fetch('/api/updates' + (refresh ? '?refresh=1' : ''));
+    const data = await res.json();
+    metaEl.textContent = data.checkedAt ? `Checked: ${data.checkedAt}` : '';
+    if (data.errors && data.errors.length) {
+      errEl.textContent = data.errors.join(' | ');
+    }
+
+    let fpSetup = null;
+    if (!data.flatpakInstalled) {
+      fpSetup = { status: 'Not installed', btn: 'Install Flatpak + Flathub', action: 'setup-flatpak' };
+    } else if (!data.flathubEnabled) {
+      fpSetup = { status: 'Flathub remote missing', btn: 'Enable Flathub', action: 'setup-flathub' };
+    }
+    const snapSetup = !data.snapInstalled
+      ? { status: 'Not installed', btn: 'Install Snapd', action: 'setup-snap' }
+      : null;
+
+    outEl.innerHTML =
+      renderUpdateTable('Debian Official Repo (APT)', data.apt || [], 'apt', null) +
+      renderUpdateTable('Custom Third-Party Repos', data.customRepo || [], 'custom-repo', null) +
+      renderUpdateTable('Flatpak (Flathub)', data.flatpak || [], 'flatpak', fpSetup) +
+      renderUpdateTable('Snap Packages', data.snap || [], 'snap', snapSetup) +
+      renderAppImageCard(data.appimage || [], data.appImageDir || '~/Applications');
+  } catch (e) {
+    outEl.innerHTML = '';
+    errEl.textContent = 'Failed to load updates: ' + e;
+  }
+}
+
+function renderUpdateTable(title, rows, source, setup) {
+  if (setup) {
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span>${esc(title)}</span>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span class="badge warn">${esc(setup.status)}</span>
+            <button class="btn primary" style="padding:3px 10px;font-size:0.78rem;" data-action="${esc(setup.action)}" onclick="setupBtn(this)">${esc(setup.btn)}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (!rows.length) {
+    return `<div class="card"><div class="card-head"><span>${esc(title)}</span><span class="muted">Up to date</span></div></div>`;
+  }
+  const body = rows.map(r => `
+    <tr>
+      <td>${renderPkgIdentity(r)}</td>
+      <td>${srcBadge(source)} ${r.origin ? `<span class="muted">${esc(r.origin)}</span>` : ''}</td>
+      <td>${r.version ? `<code>${esc(r.version)}</code>` : '<span class="muted">-</span>'}</td>
+      <td>${r.newVersion ? `<code>${esc(r.newVersion)}</code>` : '<span class="muted">-</span>'}</td>
+    </tr>
+  `).join('');
+  return `
+    <div class="card">
+      <div class="card-head">
+        <span>${esc(title)}</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge">${rows.length}</span>
+          <button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-src="${esc(source)}" onclick="updateSourceBtn(this)">Update ${esc(source)}</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Package / App</th><th>Source / Origin</th><th>Current</th><th>Available</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function setupBtn(btn) {
+  await runStream({ action: btn.getAttribute('data-action') });
+  loadUpdates(false);
+}
+
+async function updateSourceBtn(btn) {
+  await runStream({ action: 'safe-update', source: btn.getAttribute('data-src') });
+  loadUpdates(false);
+}
+
+function renderAppImageCard(rows, currentDir) {
+  const dirForm = `
+    <form onsubmit="saveAppImageDir(event)" style="display:flex;gap:6px;align-items:center;">
+      <input id="appimage-dir-input" type="text" value="${esc(currentDir)}" placeholder="/home/cb/Applications" style="padding:4px 9px;font-size:0.8rem;min-width:230px;">
+      <button class="btn" type="submit" style="padding:4px 10px;font-size:0.78rem;">Save Folder</button>
+    </form>
+  `;
+  if (!rows.length) {
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span>AppImages</span>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            ${dirForm}
+            <span class="muted">None found</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  const body = rows.map(r => {
+    let statusBadge = '<span class="badge">No update info</span>';
+    let actions = [];
+    if (r.updateState === 'update-available' && r.updateUrl) {
+      statusBadge = `<span class="badge warn">Update: ${esc(r.newVersion || 'available')}</span>`;
+      actions.push(`<button class="btn primary" style="padding:3px 9px;font-size:0.78rem;" data-url="${esc(r.updateUrl)}" data-old="${esc(r.name)}" onclick="updateAppImageBtn(this)">Update</button>`);
+    } else if (r.updateState === 'up-to-date') {
+      statusBadge = `<span class="badge ok">Up to date${r.newVersion ? ' (' + esc(r.newVersion) + ')' : ''}</span>`;
+    }
+    actions.push(`<button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(r.name)}" onclick="launchAppImageBtn(this)">Launch</button>`);
+    actions.push(`<button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(r.name)}" onclick="trackAppImageBtn(this)">Track Source</button>`);
+    actions.push(`<button class="btn" style="padding:3px 9px;font-size:0.78rem;" data-name="${esc(r.name)}" onclick="desktopAppImageBtn(this)">${r.menuAdded ? 'In Menu' : '+ Menu'}</button>`);
+    return `
+      <tr>
+        <td>${renderPkgIdentity(r)}</td>
+        <td>${srcBadge('appimage')} <span class="muted">${esc(r.origin)}</span></td>
+        <td>${r.version ? `<code>${esc(r.version)}</code>` : '-'}</td>
+        <td>${statusBadge}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">${actions.join('')}</td>
+      </tr>
+    `;
+  }).join('');
+  return `
+    <div class="card">
+      <div class="card-head">
+        <span>AppImages <span class="badge">${rows.length}</span></span>
+        ${dirForm}
+      </div>
+      <table>
+        <thead><tr><th>Binary</th><th>Source / Origin</th><th>Size</th><th>Update Status</th><th>Actions</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function updateAppImageBtn(btn) {
+  await runStream({
+    action: 'install-appimage-url',
+    source: 'appimage',
+    target: btn.getAttribute('data-url'),
+    replace: btn.getAttribute('data-old')
+  });
+  loadUpdates(false);
+}
+
+async function launchAppImageBtn(btn) {
+  await runStream({ action: 'launch-appimage', source: 'appimage', target: btn.getAttribute('data-name') });
+}
+
+async function trackAppImageBtn(btn) {
+  const name = btn.getAttribute('data-name');
+  const src = prompt(`Enter GitHub repo (owner/repo) or direct .AppImage URL to track updates for ${name}:`);
+  if (!src || !src.trim()) return;
+  await runStream({ action: 'track-appimage', source: 'appimage', target: name, extra: src.trim() });
+  loadUpdates(false);
+}
+
+async function desktopAppImageBtn(btn) {
+  await runStream({ action: 'desktop-appimage', source: 'appimage', target: btn.getAttribute('data-name') });
+  loadUpdates(false);
+}
+
+async function doSearch(ev) {
+  if (ev) ev.preventDefault();
+  const q = document.getElementById('search-q').value.trim();
+  const source = document.getElementById('search-src').value;
+  const errEl = document.getElementById('store-err');
+  const outEl = document.getElementById('store-results');
+  errEl.textContent = '';
+  if (!q) {
+    outEl.innerHTML = '';
+    return;
+  }
+  outEl.innerHTML = '<div class="card"><div class="card-head">Searching...</div></div>';
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`);
+    const data = await res.json();
+    if (data.errors && data.errors.length) {
+      errEl.textContent = data.errors.join(' | ');
+    }
+    const items = data.items || [];
+    if (!items.length) {
+      outEl.innerHTML = '<div class="card"><div class="card-head"><span class="muted">No matching packages found.</span></div></div>';
+      return;
+    }
+    const body = items.map(it => `
+      <tr>
+        <td>${renderPkgIdentity(it)}</td>
+        <td>${srcBadge(it.source)} ${it.origin ? `<span class="muted">${esc(it.origin)}</span>` : ''}</td>
+        <td>${it.version ? `<code>${esc(it.version)}</code>` : '<span class="muted">-</span>'}</td>
+        <td class="muted">${esc(it.description)}</td>
+        <td>${it.installed
+          ? '<span class="badge ok">Installed</span>'
+          : `<button class="btn primary" data-src="${esc(it.source)}" data-target="${esc(it.name)}" onclick="installBtn(this)">Install</button>`}</td>
+      </tr>
+    `).join('');
+    outEl.innerHTML = `
+      <div class="card">
+        <div class="card-head"><span>Search Results</span><span class="badge">${items.length}</span></div>
+        <table>
+          <thead><tr><th>Package / App</th><th>Source</th><th>Version</th><th>Description</th><th></th></tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    outEl.innerHTML = '';
+    errEl.textContent = 'Search failed: ' + e;
+  }
+}
+
+async function installBtn(btn) {
+  await runStream({
+    action: 'install',
+    source: btn.getAttribute('data-src'),
+    target: btn.getAttribute('data-target')
+  });
+  doSearch(null);
+}
+
+async function installAppImageURL(ev) {
+  ev.preventDefault();
+  const urlInput = document.getElementById('appimage-url');
+  const u = urlInput.value.trim();
+  if (!u) return;
+  await runStream({ action: 'install-appimage-url', source: 'appimage', target: u });
+  urlInput.value = '';
+}
+
+async function loadInstalled() {
+  const errEl = document.getElementById('inst-err');
+  const outEl = document.getElementById('inst-results');
+  errEl.textContent = '';
+  outEl.innerHTML = '<div class="card"><div class="card-head">Loading installed packages...</div></div>';
+  try {
+    const res = await fetch('/api/installed');
+    const data = await res.json();
+    if (data.errors && data.errors.length) {
+      errEl.textContent = data.errors.join(' | ');
+    }
+    installedCache = data.items || [];
+    renderInstalled();
+  } catch (e) {
+    outEl.innerHTML = '';
+    errEl.textContent = 'Failed to load installed packages: ' + e;
+  }
+}
+
+function renderInstalled() {
+  const q = (document.getElementById('inst-filter').value || '').trim().toLowerCase();
+  const srcFilter = document.getElementById('inst-src').value;
+  const outEl = document.getElementById('inst-results');
+  const filtered = installedCache
+    .filter(it => {
+      if (srcFilter !== 'all' && it.source !== srcFilter) return false;
+      if (!q) return true;
+      return (it.name || '').toLowerCase().includes(q) ||
+        (it.title || '').toLowerCase().includes(q) ||
+        (it.description || '').toLowerCase().includes(q) ||
+        (it.origin || '').toLowerCase().includes(q) ||
+        (it.source || '').toLowerCase().includes(q);
+    });
+  if (!filtered.length) {
+    outEl.innerHTML = '<div class="card"><div class="card-head"><span class="muted">No installed packages match.</span></div></div>';
+    return;
+  }
+  const body = filtered.slice(0, 250).map(it => `
+    <tr>
+      <td>${renderPkgIdentity(it)}</td>
+      <td>${srcBadge(it.source)} ${it.origin ? `<span class="muted">${esc(it.origin)}</span>` : ''}</td>
+      <td>${it.version ? `<code>${esc(it.version)}</code>` : '<span class="muted">-</span>'}</td>
+      <td class="muted">${esc(it.description)}</td>
+      <td>${it.protected
+        ? '<span class="badge" title="Essential system or driver package">Protected</span>'
+        : `<button class="btn danger" data-src="${esc(it.source)}" data-target="${esc(it.name)}" data-label="${esc(it.title || it.name)}" onclick="removeBtn(this)">Remove</button>`}</td>
+    </tr>
+  `).join('');
+  outEl.innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <span>Installed Packages</span>
+        <span class="badge">${filtered.length}${filtered.length > 250 ? ' (showing first 250)' : ''}</span>
+      </div>
+      <table>
+        <thead><tr><th>Package / App</th><th>Source</th><th>Version</th><th>Details</th><th></th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function removeBtn(btn) {
+  const src = btn.getAttribute('data-src');
+  const target = btn.getAttribute('data-target');
+  const label = btn.getAttribute('data-label') || target;
+  if (!confirm(`Remove ${label} (${src})?`)) return;
+  await runStream({
+    action: 'remove',
+    source: src,
+    target: target
+  });
+  loadInstalled();
+}
+
+async function consumeSSE(res) {
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('text/event-stream')) {
+    const txt = await res.text();
+    appendLog('Error: ' + txt);
+    return;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let curEvent = 'message';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const raw of lines) {
+      const line = raw.replace(/\r$/, '');
+      if (line.startsWith('event:')) {
+        curEvent = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        const dataStr = line.slice(5).trim();
+        try {
+          const msg = JSON.parse(dataStr);
+          appendLog(msg);
+        } catch {
+          appendLog(dataStr);
+        }
+        if (curEvent === 'done') {
+          curEvent = 'message';
+        }
+      }
+    }
+  }
+}
+
+async function runStream(payload) {
+  setLogBusy(true);
+  try {
+    const res = await fetch('/api/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    await consumeSSE(res);
+  } catch (e) {
+    appendLog('Stream error: ' + e);
+  } finally {
+    setLogBusy(false);
+  }
+}
+
+async function reconnectActiveJob() {
+  try {
+    const res = await fetch('/api/stream');
+    if (res.ok) {
+      setLogBusy(true);
+      await consumeSSE(res);
+    }
+  } catch (_) {
+  } finally {
+    setLogBusy(false);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    switchTab('store');
+    document.getElementById('search-q').focus();
+  } else if (!typing && e.key === '/') {
+    e.preventDefault();
+    switchTab('store');
+    document.getElementById('search-q').focus();
+  }
+});
+
+pollKernel(true);
+loadUpdates(false);
+reconnectActiveJob();
+setInterval(() => pollKernel(false), 30000);
+</script>
+</body>
+</html>
