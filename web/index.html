@@ -474,9 +474,11 @@
         <span id="badge-hold-kernel" class="badge held-pill" style="display:none;">KERNEL HELD · linux-image-amd64</span>
         <button id="btn-unhold-kernel" class="btn warn" style="display:none;" onclick="unholdKernel()">Unhold Kernel</button>
         <button id="btn-hold-kernel" class="btn" style="display:none;" onclick="holdKernel()">Hold Kernel</button>
-        <form onsubmit="saveDKMSModules(event)" style="display:flex;gap:6px;align-items:center;margin-left:auto;">
-          <input id="dkms-mods-input" type="text" placeholder="DKMS modules (auto-detect if blank, e.g. nvidia, wl)" style="padding:5px 9px;font-size:0.82rem;min-width:290px;">
-          <button class="btn" type="submit" style="padding:5px 10px;font-size:0.82rem;">Save DKMS Watch</button>
+        <form onsubmit="saveDKMSModules(event)" style="display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap;" title="Leave blank to auto-detect all active DKMS modules on this system, or enter a comma-separated list to watch specific modules.">
+          <span class="muted" style="font-size:0.8rem;white-space:nowrap;">DKMS Watch:</span>
+          <span id="dkms-watch-mode" class="badge ok" style="font-size:0.72rem;">Auto-detect</span>
+          <input id="dkms-mods-input" type="text" placeholder="Auto-detect all (or e.g. nvidia, wl)" style="padding:5px 10px;font-size:0.82rem;min-width:240px;">
+          <button class="btn" type="submit" style="padding:5px 10px;font-size:0.82rem;">Save</button>
         </form>
       </div>
     </div>
@@ -727,7 +729,7 @@ async function pollKernel(fresh = false) {
               </div>
               <div class="step-box">
                 <h4>Step 2 · DKMS Verification</h4>
-                <p>Builds and verifies <code>nvidia</code> (470) and <code>broadcom-sta</code> (<code>wl</code>) modules before switching.</p>
+                <p>Builds and verifies all watched DKMS modules (${(rep.trackedModules || []).length ? rep.trackedModules.map(m => `<code>${esc(m)}</code>`).join(', ') : 'none detected'}) before switching.</p>
               </div>
               <div class="step-box">
                 <h4>Step 3 · Safe Switch or Rollback</h4>
@@ -748,9 +750,20 @@ async function pollKernel(fresh = false) {
       `;
     }
 
+    const cfgMods = rep.configuredModules || [];
     const modsInput = document.getElementById('dkms-mods-input');
     if (modsInput && document.activeElement !== modsInput) {
-      modsInput.value = (rep.configuredModules || []).join(', ');
+      modsInput.value = cfgMods.join(', ');
+    }
+    const modeBadge = document.getElementById('dkms-watch-mode');
+    if (modeBadge) {
+      if (cfgMods.length) {
+        modeBadge.className = 'badge warn';
+        modeBadge.textContent = 'Custom (' + cfgMods.length + ')';
+      } else {
+        modeBadge.className = 'badge ok';
+        modeBadge.textContent = 'Auto-detect';
+      }
     }
 
     const tracked = rep.trackedModules || [];
