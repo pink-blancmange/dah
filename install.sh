@@ -9,6 +9,11 @@ UNIT_DIR="$HOME/.config/systemd/user"
 
 mkdir -p "$BIN_DIR" "$APP_DIR" "$ICON_DIR" "$UNIT_DIR"
 
+if ! command -v go >/dev/null 2>&1; then
+  echo "Go not found. Installing golang-go via apt..."
+  sudo apt-get update && sudo apt-get install -y golang-go
+fi
+
 echo "Building DAH..."
 (cd "$REPO_DIR" && go build -o "$BIN_DIR/dah" .)
 
@@ -51,10 +56,15 @@ systemctl --user enable --now dah.service
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
-echo ""
-echo "Installed DAH to $BIN_DIR/dah and started dah.service on http://127.0.0.1:8750"
 if [ ! -f /etc/sudoers.d/dah ]; then
   echo ""
-  echo "To allow passwordless package actions from the web UI, run:"
-  echo "  echo '$USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt-mark, /usr/bin/snap, /usr/sbin/dkms' | sudo tee /etc/sudoers.d/dah && sudo chmod 0440 /etc/sudoers.d/dah"
+  read -r -p "Configure passwordless sudo in /etc/sudoers.d/dah for package operations? [y/N] " reply
+  if [[ "$reply" =~ ^[Yy]$ ]]; then
+    echo "$USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt-mark, /usr/bin/snap, /usr/sbin/dkms" | sudo tee /etc/sudoers.d/dah >/dev/null
+    sudo chmod 0440 /etc/sudoers.d/dah
+    echo "Configured /etc/sudoers.d/dah."
+  fi
 fi
+
+echo ""
+echo "Installed DAH to $BIN_DIR/dah and started dah.service on http://127.0.0.1:8750"

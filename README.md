@@ -15,15 +15,13 @@ A lightweight, single-binary local web dashboard for managing all software sourc
     cd dah
     ./install.sh
 
-Then open **http://127.0.0.1:8750** (or launch **Debian App Hub** from your desktop application menu).
+`install.sh` automatically installs `golang-go` if missing, builds `~/.local/bin/dah`, sets up the desktop launcher and `dah.service`, and offers to configure `/etc/sudoers.d/dah` for passwordless package actions.
+
+Once installed, open **http://127.0.0.1:8750** or launch **Debian App Hub** from your application menu.
 
 ## Requirements
 
 - Debian 12 / 13 (`amd64`)
-- Go 1.21+ (to build from source)
-- Passwordless `sudo` rule in `/etc/sudoers.d/dah` for non-interactive package operations:
-
-    YOUR_USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt-mark, /usr/bin/snap, /usr/sbin/dkms
 
 ## Configuration
 
